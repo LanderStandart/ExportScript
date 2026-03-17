@@ -1,0 +1,17 @@
+select
+'{date_go}' as date_go,
+w.g$profile_id,
+p.ware_id,
+(select sname from wares ws where ws.id=p.ware_id),
+(select ws.barcode from wares ws where ws.id=p.ware_id),
+(select svalue from vals v where v.id=(select ws.izg_id from wares ws where ws.id=p.ware_id)),
+--(select caption from g$profiles where id= w.g$profile_id),
+sum(w.quant)
+
+
+ from warebase_d w
+ join parts p on p.id=w.part_id and p.g$profile_id=w.g$profile_id
+where w.g$profile_id in({profile_id}) and w.doc_commitdate='{date_start}'
+and (select d2.agent_id from docs d2 where d2.id=p.doc_id and d2.g$profile_id=p.g$profile_id) not in (85,92)
+group by w.g$profile_id,p.ware_id
+having sum(w.quant) >0

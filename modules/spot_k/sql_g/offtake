@@ -1,0 +1,24 @@
+select
+'{iddistr}'
+as IDDistr,
+cast (d.docdate as dm_date)as datedoc,
+
+
+ coalesce('{iddistr}' ||''|| d.g$profile_id,'--') as GLN,
+ -- dd.part_id,
+    p.ware_id,
+  -1*cast(coalesce(sum(dd.quant),0)as numeric (15,2))as quant,
+  0
+  from  docs d
+
+  join doc_detail dd on d.id=dd.doc_id and dd.g$profile_id=d.g$profile_id
+  join parts p on p.id=dd.part_id and p.g$profile_id=dd.g$profile_id
+
+  where  d.doc_type in (3,9)    and
+    d.docdate between '{datestart}'||' 00:00:00' and '{datestart}'||' 23:59:59'
+     and
+    d.g$profile_id not in ({profile})and d.g$profile_id in ({profile_id})
+    and exists (select w.d$uuid from wares_set_detail w
+where w.wares_set_d$uuid in ('BCB8977A-4E61-4E26-BC1D-89012EF11EE5','2C007B53-00D2-4B67-B4D7-C3331C2F8945') and w.ware_id=p.ware_id)
+
+     group by datedoc,p.ware_id,d.g$profile_id

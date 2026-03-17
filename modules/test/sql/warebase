@@ -1,0 +1,6 @@
+SELECT  sname,
+ cast(quant as numeric(9,2)),
+ price,
+w.sizg,
+w.scountry
+FROM warebase_g w where quant>0.01 and w.g$profile_id in ({profile_id})

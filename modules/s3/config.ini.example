@@ -1,0 +1,13 @@
+[S3]
+QUEUE = 1
+FTP_HOST=217.25.89.230
+FTP_PORT=21
+FTP_USER=megafarm
+FTP_PASSWORD=2UHa@a9xZW1j
+FTP_PATH =
+FILE_LIST = stores,category
+STATUS = 0
+PATH_EXPORT=./export/s3/
+
+
+

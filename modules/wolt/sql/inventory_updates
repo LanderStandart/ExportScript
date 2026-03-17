@@ -1,0 +1,13 @@
+select
+w.bcode_izg as sku,
+    case 
+        when w.mmbsh containing('{weight_group}=') then cast(round(sum(w.quant*1000),0) as integer)
+        else cast(round(sum(w.quant),0) as integer)
+    end as inventory
+
+
+
+from vw_warebase w
+where w.mmbsh not containing('{group}=')
+group by w.bcode_izg,w.mmbsh
+--having round(sum(w.quant),0)>0

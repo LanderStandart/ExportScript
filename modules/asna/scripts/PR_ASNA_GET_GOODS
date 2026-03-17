@@ -1,0 +1,22 @@
+create or alter procedure PR_ASNA_GET_GOODS (
+    WARE_ID DM_UUID)
+returns (
+    GOODS_ID DM_UUID_NULL)
+as
+declare variable MGN_NAME DM_TEXT1024;
+declare variable BARCODE DM_TEXT;
+declare variable SNAME DM_TEXT;
+declare variable SIZG DM_TEXT;
+begin
+  GOODS_ID = Null;
+
+
+  select first 1 sname, sizg, barcode from vw_WARES w where id = :ware_id into :sname, :sizg, :barcode;
+  if (char_length(:barcode) <> 13) then barcode = '';
+
+   select first 1 id from asna_goods ag where ag.mgn_name = Trim(:sname) and PRODUCER = trim(:sizg) and coalesce(trim(ean),'') = coalesce(trim(:barcode),'') into :GOODS_ID;
+   if ((:GOODS_ID is null) and (char_length(:barcode) = 13)) Then
+    select first 1 id from asna_goods ag where ag.ean = coalesce(:barcode,'$$$') into :GOODS_ID;
+
+  suspend;
+end

@@ -1,0 +1,1 @@
+Select id from g$profiles where id not in(0) and  apteka_number={baseagent} 

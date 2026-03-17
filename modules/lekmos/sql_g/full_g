@@ -1,0 +1,17 @@
+select
+            w.sname,
+            sum(w.quant),
+            w.price,
+            w.sizg || ' '|| w.scountry
+            from
+            warebase_g w
+        where w.g$profile_id in ({profile_id}) and w.ware_id is not null  and w.sname is not null
+        and w.mmbsh not containing('-9=') and w.mmbsh not CONTAINING (' 3=')
+
+          group by
+           w.g$profile_id,
+            w.sname,
+            w.price,
+            w.scountry,
+            w.sizg
+                having sum(abs(w.quant))>0

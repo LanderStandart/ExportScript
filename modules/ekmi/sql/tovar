@@ -1,0 +1,13 @@
+select
+left(w.sname,80) as NAME,
+cast(w.price as numeric(9,2)) as PAS,
+cast (w.quant as numeric(5,0)) as KOL,
+w.godendo,
+--coalesce(cast (w.godendo as dm_date),cast('01.01.2299' as dm_date)) as DTK,
+left(upper(w.scountry),30) as CNTR,
+left(w.sizg,40) as FACT,
+left(coalesce (w.bcode_izg,''),14) as BRC
+from
+warebase w
+where w.quant>=1
+--{profile}

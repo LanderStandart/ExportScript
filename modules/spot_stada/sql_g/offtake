@@ -1,0 +1,14 @@
+select
+'{iddistr}'
+as IDDistr,
+cast (docdate as dm_date)as datedoc,
+ '{iddistr}'||g$profile_id as GLN,
+ware_id,
+  -1*cast(coalesce(sum(quant),0)as numeric (15,2))as quant,
+  0
+from L_EXPORT_SPOT
+
+where wares_set_d$uuid='{wares_set}'      and doc_type in (3,9)
+and docdate between '{datestart}'||' 00:00:00' and '{datestart}'||' 23:59:59'
+group by docdate,g$profile_id,ware_id
+having abs( sum(quant)) >0

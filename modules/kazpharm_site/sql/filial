@@ -1,0 +1,14 @@
+select first 950
+w.ware_id as product_id,
+w.sname,
+w.bcode_izg as barcode,
+w.g$profile_id,
+w.price,
+w.quant as available_count,
+w.seria,
+w.mmbsh
+
+from warebase_g w
+where
+w.g$profile_id = {profile_id}
+and w.quant>0.01

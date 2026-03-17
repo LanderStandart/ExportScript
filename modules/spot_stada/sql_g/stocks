@@ -1,0 +1,39 @@
+select
+'{iddistr}',
+docdate as datedoc,
+ware_id,
+sum(quant),
+godendo,
+part_id,
+'' as dateprod,
+''
+
+from L_EXPORT_SPOT l
+
+where wares_set_d$uuid='{wares_set}' and docdate between '{datestart}'||' 00:00:00' and '{dateend}'||' 23:59:59'
+group by g$profile_id,docdate,ware_id,part_id,docnum,godendo,dateprod
+ having    abs(sum(quant))>0
+union all
+select
+'{iddistr}' as IDDistr,
+
+ cast ('{datestart}' as dm_datetime)as datedoc,
+ p.ware_id,
+ wd.quant,
+cast(p.godendo as dm_date)as godendo,
+ p.id as part_id,
+ '' as dateprod,
+ ''
+
+from wares_set_detail wsd
+join wares w on w.id=wsd.ware_id
+join warebase_d wd on wd.ware_id=w.id
+join parts p on p.id=(select part_id from pr_getmotherpart(wd.part_id,wd.g$profile_id)) and p.g$profile_id=wd.g$profile_id
+
+ where wd.doc_commitdate = '01.'|| extract(month from (cast('{datestart}' as dm_date)))||'.'||
+ extract(year from (cast('{datestart}' as dm_date)))
+ and wd.quant>0  and wsd.wares_set_d$uuid='{wares_set}'
+
+
+
+                                     

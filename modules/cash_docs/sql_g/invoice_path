@@ -1,0 +1,16 @@
+select 
+g$profile_id,
+sprofile,
+CAPTION,
+VNUM,
+Commitdate,
+DOCNUM,
+Summa_o,
+DOCNUM_PRIHOD,
+COMMITDATE_PRIHOD,
+d$srvupddt,
+DOCDATE,
+SAGENT,
+BIN,
+filename
+ from PR_GET_PRIHOD_DOCS_SAP_2024

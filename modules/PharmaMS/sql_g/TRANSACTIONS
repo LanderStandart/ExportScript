@@ -1,0 +1,33 @@
+/*TRANSACTIONS - Движения товара*/
+select
+dd.g$profile_id||dd.doc_id||dd.id as TrID,
+iif(dt.base_type=1,'IN',iif(dt.base_type=2,'OUT','') )    as Direction,
+iif(d.agent_id=-1,dd.g$profile_id,(select 'A'||id from agents a where a.id=d.agent_id))as Origin,
+iif(dt.base_type=1,dd.g$profile_id,iif(dt.base_type=2,'CLIENT','') ) ,
+dd.ware_id,
+abs(dd.quant),
+dd.price,
+0,
+--iif(dt.base_type=1,d.docnum,''),
+iif((dt.base_type=1 and char_length(d.docnum)>9 and d.agent_id=7) ,d.docnum,
+iif((dt.base_type=1 and char_length(d.docnum)=9 and d.agent_id=7),'0'||d.docnum,
+iif((dt.base_type=1 and char_length(d.docnum)=8 and d.agent_id=7),'00'||d.docnum,
+iif(dt.base_type=1,d.docnum,'')))),
+'',
+'',
+'',
+'',
+'',
+extract(year from d.COMMITDATE),
+extract(month from d.COMMITDATE),
+extract(day from d.COMMITDATE),
+extract(hour from d.COMMITDATE),
+extract(minute from d.COMMITDATE)
+
+from  docs d join
+doc_detail dd on d.id=dd.doc_id and d.g$profile_id=dd.g$profile_id
+join doc_types dt on dt.id=d.doc_type and dt.base_type in(1,2)
+join pharm_ms_profiles pid on pid.id=d.g$profile_id
+where
+d.COMMITDATE between '{date_start} 00:00:00' and '{date_start} 23:59:59'
+--and d.COMMITDATE between '{date_start} 00:00:00' and '{date_end} 23:59:59'

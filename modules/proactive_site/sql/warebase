@@ -1,0 +1,10 @@
+SELECT first 100
+'tovar:'||sname,
+'barcode:'||coalesce(w.bcode_izg,''),
+'izg:'||w.sizg,
+'quant:'|| cast(quant as numeric(9,2)),
+ 'price:'||price,
+'category:'||(select membership from PR_MEMBERSHIPS('PARTS=' || w.part_id || ';PARTS.NAME_ID=' || w.name_id || ';PARTS.WARE_ID=' || w.ware_ID || ';PARTS.IZG_ID=' || w.izg_id ||
+';',ascii_char(13)||ascii_char(10),1)),
+'url_pic:'||w.name_id
+FROM warebase w where quant>0

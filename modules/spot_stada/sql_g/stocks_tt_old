@@ -1,0 +1,48 @@
+select
+q.IDDistr,
+q.datedoc,
+q.g$profile_id,
+q.ware_id,
+abs(sum(q.quant)),
+0
+ from
+(select
+'{iddistr}'as IDDistr,
+p.g$profile_id,
+d.docdate as datedoc,
+w.id as ware_id,
+dd.quant as quant
+from wares_set_detail wsd
+join wares w on w.id=wsd.ware_id
+join parts p on p.ware_id=w.id
+join doc_detail dd on dd.part_id=p.id and dd.g$profile_id=p.g$profile_id
+join docs d on d.id = dd.doc_id and d.g$profile_id=dd.g$profile_id and d.doc_type=1
+and d.docdate
+between '{datestart}'||' 00:00:00' and '{datestart}'||' 23:59:59'
+join g$profiles g on g.id=d.g$profile_id and g.status=0
+where wsd.wares_set_d$uuid='{wares_set}'
+--group by p.g$profile_id,d.docdate,w.id,p.id,d.docnum,p.godendo,dd.dateprod
+union all
+select
+'{iddistr}' as IDDistr,
+wd.g$profile_id,
+ cast ('{datestart}' as dm_datetime)as datedoc,
+ p.ware_id,
+ wd.quant
+
+from wares_set_detail wsd
+join wares w on w.id=wsd.ware_id
+join warebase_d wd on wd.ware_id=w.id
+join g$profiles g on g.id=wd.g$profile_id and g.status=0
+join parts p on p.id=(select part_id from pr_getmotherpart(wd.part_id,wd.g$profile_id)) and p.g$profile_id=wd.g$profile_id
+ where wd.doc_commitdate = '01.'|| extract(month from (cast('{datestart}' as dm_date)))||'.'||
+ extract(year from (cast('{datestart}' as dm_date)))
+ and wd.quant>0  and wsd.wares_set_d$uuid='{wares_set}' )q
+ group by
+ IDDistr,
+g$profile_id,
+datedoc,
+ware_id
+
+
+                                     

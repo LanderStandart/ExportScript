@@ -1,0 +1,3 @@
+dotenv
+pytz
+charset_normalizer

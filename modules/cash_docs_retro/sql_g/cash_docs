@@ -1,0 +1,13 @@
+select
+ g$profile_id,
+ device_num,
+ sprofile,
+ Commitdate,
+ Sowner,
+ Summa,
+ stype,
+ sjob,
+ fio,
+ d$srvupddt,
+ SUMM_DYA_AFTER
+from PR_GET_CAH_DOCS_SAP2025

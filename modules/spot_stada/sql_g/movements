@@ -1,0 +1,11 @@
+select
+'{iddistr}' as ID_DISTR_OUT,
+'{iddistr}' as ID_DISTR_in,
+cast(docdate as dm_date) as datedoc,
+ware_id,
+abs(quant)
+
+
+from L_EXPORT_SPOT
+where wares_set_d$uuid='{wares_set}' and doc_type=6
+and docdate between '{datestart}'||' 00:00:00' and '{datestart}'||' 23:59:59'

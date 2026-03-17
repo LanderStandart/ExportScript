@@ -1,0 +1,20 @@
+select
+            w.sname,
+            w.price,
+            w.scountry,
+            w.sizg,
+            sum(w.quant),
+            w.ware_id,
+            w.bcode_izg
+            from
+            warebase_g w
+        where w.g$profile_id in ({profile_id}) and w.ware_id is not null
+        and w.godendo - current_timestamp >30 
+          group by
+            w.sname,
+            w.price,
+            w.scountry,
+            w.sizg,
+            w.ware_id,
+            w.bcode_izg
+ having sum(w.quant)>0.9999

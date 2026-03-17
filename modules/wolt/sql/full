@@ -1,0 +1,7 @@
+select
+w.bcode_izg as sku,
+w.price,
+w.quant as inventory
+
+from warebase w
+where w.quant>0

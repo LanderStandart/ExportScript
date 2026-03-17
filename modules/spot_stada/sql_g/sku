@@ -1,0 +1,14 @@
+select distinct
+'{iddistr}',
+w.id,
+w.sname,
+w.barcode,
+--left(w.barcode,13),
+1
+
+
+from wares_set_detail wsd
+join wares w on w.id=wsd.ware_id
+
+where wsd.wares_set_d$uuid='{wares_set}'
+and w.sname is not null and char_length(w.sname)>1

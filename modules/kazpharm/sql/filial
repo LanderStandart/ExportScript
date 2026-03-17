@@ -1,0 +1,12 @@
+select
+ w.ware_id as product_id,
+w.quant as amount,
+w.g$profile_id
+
+from (
+(select id from PR_GROUPTREE('1248','Группы для сайта') ) t join group_detail gd on t.id=gd.group_id and gd.grouptable='PARTS.NAME_ID'
+join warebase_g w on w.name_id=gd.grouptable_id and w.g$profile_id=gd.g$profile_id )
+where w.g$profile_id=1 and  w.quant>0.01
+group by w.ware_id ,
+w.quant,
+w.g$profile_id

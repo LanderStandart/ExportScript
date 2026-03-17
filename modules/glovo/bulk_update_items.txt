@@ -1,0 +1,121 @@
+Bulk update items
+Allows you to partially modify multiple products and attributes as part of a single request.
+
+If there are fields of the items you want to leave unchanged, simply do not specify them in the request (see the JSON example). Do not set the value of fields you do not want to modify - neither to null nor to an empty array!
+
+This process is asynchronous, so we will provide a transaction_id to follow the process with the Verify bulk update items status endpoint
+
+This is a convenient option when you have to perform massive updates in your store catalog. Although this is an async process, the performance is significantly better than sending a request per product with the PATCH endpoints.
+
+ The maximum number of items that can be processed in a single request is 10000. In case the total number is exceeded the request will return an error.
+If for some reason the Glovo system fails while updating, it is possible for the bulk update process to succeed only partially: some items will be updated while others will not. Concrete details will be given on the bulk update status endpoint.
+
+Promotions field allows you to apply multiple promotions as part of a single request.
+
+Note that both processes (items and promotions updates) are asynchronous and independent from each other. Therefore, if one process fails, it does not necessarily imply that the other has also failed.
+
+More information about the Promotion's schema can be found here: Promotion Model
+
+Note: to view all promotion type example click on Request Samples > curl
+
+Authorizations:
+token
+path Parameters
+storeId
+required
+string
+Unique identifier of the store
+
+header Parameters
+Content-Type
+required
+string
+Default: application/json
+Specify that the content will be sent as JSON
+
+Request Body schema: application/json
+products	
+Array of objects
+Products to be updated.
+
+attributes	
+Array of objects
+Attributes to be updated.
+
+promotions	
+Array of objects
+Promotions to be applied. This field is optional.
+
+Responses
+200 Successful operation
+400 Bad request
+
+post
+/webhook/stores/{storeId}/menu/updates
+
+
+Request samples
+PayloadCurl
+Content type
+application/json
+
+Copy
+Expand allCollapse all
+{
+"products": [
+{
+"id": "burger1",
+"name": "Burger Large",
+"price": "10.0",
+"image_url": "https://server.com/image",
+"available": true,
+"quantity": "10"
+}
+],
+"attributes": [
+{
+"id": "side1",
+"name": "French fries",
+"price_impact": "1.5",
+"available": true
+}
+],
+"promotions": [
+{
+"promotion_id": "promotion-identifier",
+"product_ids": [
+{
+"id": "burger1",
+"lowest_price_last_30_days": "10.0"
+}
+],
+"start_date": "2023-01-05 00:00:00",
+"end_date": "2023-01-05 00:00:00",
+"enabled": true,
+"type": "PERCENTAGE_DISCOUNT",
+"parameters": [
+{
+"percentage": "5"
+}
+],
+"scheduled_times": {
+"Monday": [
+{
+"start": "06:00",
+"end": "11:00"
+}
+]
+}
+}
+]
+}
+Response samples
+200400
+Content type
+application/json
+
+Copy
+Expand allCollapse all
+{
+"transaction_id": "a946a2c7-f4e7-46ac-ae63-8a5497cb0ad9"
+}

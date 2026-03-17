@@ -1,0 +1,12 @@
+select
+part_id
+from warebase_d w
+where w.doc_commitdate='{date_start}' and w.quant>0.01 and w.g$profile_id= {profile_id}
+union
+SELECT  part_id
+from docs d
+left join doc_detail dd on dd.doc_id=d.id and dd.g$profile_id= d.g$profile_id
+where d.docdate between '{date_start} 00:00:00' and '{date_start} 23:59:59'
+and part_id is not null and d.g$profile_id= {profile_id}
+and (dd.quant>0 or  exists(select  part_id from warebase_d w where w.doc_commitdate='{date_start}' and w.quant>0.01
+and w.g$profile_id= {profile_id}) )

@@ -1,0 +1,12 @@
+select
+'{iddistr}',
+w.id,
+w.sname,
+w.barcode,
+--left(w.barcode,13),
+1
+
+from wares w
+where w.sname is not null and char_length(w.sname)>1
+and exists (select ws.d$uuid from wares_set_detail ws
+where ws.wares_set_d$uuid in ('BCB8977A-4E61-4E26-BC1D-89012EF11EE5','2C007B53-00D2-4B67-B4D7-C3331C2F8945') and ws.ware_id=w.id)

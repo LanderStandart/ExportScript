@@ -1,0 +1,30 @@
+select
+'{pharm}' as ORG,
+(select caption from g$profiles where id=qq.g$profile_id) as SPROFILE,
+(select first 1 p1.param_value as inn from params p1 where p1.param_id ='ORG_INN' and p1.g$profile_id=qq.g$profile_id)as inn,
+(select sname from wares where id=qq.ware_id) as SNAME,
+(select barcode from wares where id=qq.ware_id) as BCODE_IZG,
+(select svalue from vals v where v.id=(select izg_id from wares where id=qq.ware_id))as sizg,
+(select svalue from vals v  where v.id=(select country_id from wares where id=qq.ware_id))as scountry,
+qq.ware_id,qq.g$profile_id,sum(qq.quant)as quant
+from
+(select  dd.ware_id,dd.g$profile_id,dd.quant from
+  doc_detail dd
+ where dd.g$profile_id  in  ({profile_id})
+ and dd.doc_commitdate between '{date_history}' and '{date_end}'
+ and dd.ware_id is not null
+
+union all
+ select
+ wd.ware_id,
+ wd.g$profile_id,
+ wd.quant
+ from
+ warebase_d wd
+
+ where
+  wd.doc_commitdate = '{date_history}' and g$profile_id  in  ({profile_id}))qq
+ group by
+ qq.g$profile_id,qq.ware_id
+
+ having sum(qq.quant) >0.01

@@ -1,0 +1,12 @@
+select
+'{iddistr}'as ID_DISTR,
+cast(docdate as dm_date) as datedoc,
+ware_id,
+quant,
+summa_o,
+(select caption from agents a where a.id=agent_id) ||' '||docnum
+from L_EXPORT_SPOT l
+
+where wares_set_d$uuid='{wares_set}' and doc_type in (1,4)
+and docdate between '{datestart}'||' 00:00:00' and '{datestart}'||' 23:59:59'
+

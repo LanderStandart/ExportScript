@@ -1,0 +1,25 @@
+select
+            0,
+            w.sname,
+            w.sizg,
+            w.scountry,
+            sum(w.quant),
+            w.price,
+             iif(w.godendo<'01.01.2000','',cast(w.godendo as dm_date)),
+            w.bcode_izg,
+            w.ware_id
+            from
+            warebase w
+        where  w.ware_id is not null  and w.sname is not null
+        and w.mmbsh not containing('-9=') and w.mmbsh not CONTAINING (' 3=')
+
+          group by
+
+            w.sname,
+            w.price,
+            w.scountry,
+            w.sizg,
+            w.godendo,
+            w.bcode_izg,
+            w.ware_id
+                having sum(abs(w.quant))>0

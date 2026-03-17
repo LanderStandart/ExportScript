@@ -1,0 +1,12 @@
+select  part_id
+from warebase_d w
+where w.doc_commitdate='{date_start}' and w.quant>0.01
+union all
+SELECT   part_id
+from docs d
+left join doc_detail dd on dd.doc_id=d.id
+where d.docdate
+between '{date_start} 00:00:00' and '{date_start} 23:59:00' and part_id is not null
+and (dd.quant>0 or  exists(select  part_id
+from warebase_d w
+where w.doc_commitdate='{date_start}' and w.quant>0.01) )

@@ -1,0 +1,8 @@
+fdb~=2.0.2
+dbf~=0.99.1
+tqdm~=4.62.3
+
+configparser~=7.1.0
+charset-normalizer~=3.4.1
+future~=1.0.0
+requests~=2.32.3

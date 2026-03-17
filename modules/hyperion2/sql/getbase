@@ -1,0 +1,5 @@
+select first 1
+--apteka_number
+description
+ from g$profiles where id in ({profile_id})
+

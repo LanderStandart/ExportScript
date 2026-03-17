@@ -1,0 +1,1 @@
+SELECT  sname, iif(position('-',w.sizg)=1,substring(w.sizg from 2 for char_length(w.sizg)), w.sizg)as sizg,w.scountry,cast(quant as numeric(9,2)), price,w.bcode_izg FROM vw_warebase_g w where quant>0 and w.g$profile_id={profile_id}

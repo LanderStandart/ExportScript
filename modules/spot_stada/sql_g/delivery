@@ -1,0 +1,27 @@
+select
+'{iddistr}',
+g$profile_id,
+docdate as datedoc,
+ware_id,
+abs(sum(quant)),
+0,
+docnum,
+godendo,
+part_id,
+dateprod
+
+from L_EXPORT_SPOT
+
+where wares_set_d$uuid='{wares_set}'
+and
+    g$profile_id  in ({profile})
+and docdate between '{datestart}'||' 00:00:00' and '{datestart}'||' 23:59:59' and doc_type=1
+group by 
+g$profile_id,
+docdate ,
+ware_id,
+docnum,
+godendo,
+part_id,
+dateprod
+

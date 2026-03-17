@@ -1,0 +1,11 @@
+select
+w.ware_id,
+w.sname,
+w.price,
+w.quant,
+w.bcode_izg,
+w.g$profile_id
+
+
+from warebase_g w
+where w.quant>0

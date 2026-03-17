@@ -1,0 +1,18 @@
+select
+'{iddistr}' as ID_DISTR_OUT,
+'{iddistr}' as ID_DISTR_in,
+cast(d.docdate as dm_date) as datedoc,
+w.id as ware_id,
+abs(dd.quant)
+
+
+from wares_set_detail wsd
+join wares w on w.id=wsd.ware_id
+join parts p on p.ware_id=w.id
+join doc_detail dd on dd.part_id=p.id and dd.g$profile_id=p.g$profile_id
+join docs d on d.id = dd.doc_id and d.g$profile_id=dd.g$profile_id and d.doc_type=6
+and
+d.docdate between '{datestart}'||' 00:00:00' and '{datestart}'||' 23:59:59'
+join g$profiles g on g.id=d.g$profile_id and g.status=0
+
+where wsd.wares_set_d$uuid='{wares_set}'

@@ -1,0 +1,26 @@
+/*STATUS - остатки на складе/магазине */
+select
+wg.g$profile_id,
+wg.ware_id,
+cast(sum(wg.quant) as Numeric(10,2)),
+0,
+0,
+iif(extract(YEAR from min(wg.godendo))>'2020',extract (YEAR from min(wg.godendo)),'')as Earliest_Expiration_Year,
+iif(extract(YEAR from min(wg.godendo))>'2020',extract(MONTH from min(wg.godendo)),'')as Earliest_Expiration_MONTH,
+iif(extract(YEAR from min(wg.godendo))>'2020',extract(DAY from min(wg.godendo)),'')as  Earliest_Expiration_Year,
+'',
+'',
+'',
+'',
+'',
+'',
+'{Year}',
+'{MONTH}',
+'{DAY}'
+
+from
+warebase_g wg
+join pharm_ms_profiles pid on pid.id=wg.g$profile_id
+--where wg.g$profile_id  in({profile_id})
+--and exists (select id from parts p where p.ware_id=wg.ware_id and  p.g$profile_id =wg.g$profile_id)
+group by wg.g$profile_id,wg.ware_id

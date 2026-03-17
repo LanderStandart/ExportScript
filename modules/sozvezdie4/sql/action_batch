@@ -1,0 +1,37 @@
+SELECT
+    p1.id AS map_batch_id,
+    '{departmentcode}' AS map_pharmacy_id,
+    p.param_value AS map_pharmacy_name,
+    '' AS nomenclature_id,
+    vname.svalue AS map_nomenclature_name,
+    '' AS map_product_code,
+    '' AS map_product_name,
+    '' AS producer_id,
+    TRIM(w.orig_izg_id) AS map_producer_code,
+    COALESCE(vorig_izg.svalue, '') AS map_producer_name,
+    '' AS producer_country_id,
+    w.country_id AS map_producer_country_code,
+    vcountry.svalue AS map_producer_country_name,
+    d.agent_id AS map_supplier_code,
+    COALESCE(a.inn, '') AS map_supplier_tin,
+    a.caption AS supplier_name,
+    -- !!! ИСПРАВЛЕНО: Время обнуляется, как в оригинальной процедуре
+    CAST(CAST(d.commitdate AS DATE) AS VARCHAR) || 'T00:00:00' AS batch_doc_date,
+    d.docnum AS batch_doc_number,
+    CAST(p1.price_o AS NUMERIC(10, 2)) AS purchase_price_nds,
+    COALESCE(CAST(deps.ndsr AS DM_TEXT), '') AS purchase_nds,
+    CAST(p1.price AS NUMERIC(10, 2)) AS retail_price_nds,
+    CAST(p1.nds AS NUMERIC(9, 0)) AS retail_nds,
+    CASE WHEN CHAR_LENGTH(w.barcode) BETWEEN 5 AND 14 THEN w.barcode ELSE '' END AS barcode,
+    '0' AS sign_comission,
+    w.name_id AS nomenclature_codes
+FROM parts p1
+JOIN docs d ON d.id = p1.doc_id
+LEFT JOIN agents a ON a.id = d.agent_id
+LEFT JOIN WARES w ON p1.ware_id = w.id
+LEFT JOIN vals vname ON w.name_id = vname.id
+LEFT JOIN vals vorig_izg ON w.orig_izg_id = vorig_izg.id
+LEFT JOIN vals vcountry ON w.country_id = vcountry.id
+LEFT JOIN params p ON p.param_id = 'ORG_NAME_SHORT'
+LEFT JOIN deps ON deps.id = p1.dep
+WHERE p1.id IN ({pids})

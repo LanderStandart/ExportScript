@@ -1,0 +1,12 @@
+select
+w.bcode_izg as sku,
+coalesce((SELECT attr_svalue
+    FROM attribute_detail 
+    WHERE attr_sid = 'PRICE_WOLT' 
+      AND attr_linkid = w.ware_id),
+      round(max(w.price + w.price*{nac}/100),2))
+
+from vw_warebase w
+where w.quant>0
+and w.mmbsh not containing('{group}=')
+group by w.bcode_izg,w.ware_id

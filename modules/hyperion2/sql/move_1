@@ -1,0 +1,89 @@
+ select 
+    iif (d.doc_type in(3),3,iif (d.doc_type in(1),1,iif(d.doc_type in(2),5,'')))as typeid,
+    extract(year from d.docdate)||iif(char_length(extract(month from d.docdate))=1,0||extract(month from d.docdate),
+    extract(month from d.docdate))||
+    iif(char_length(extract(day from d.docdate))=1,0||extract(day from d.docdate),extract(day from d.docdate))as saledate,
+    p.ware_id as externalgoodid,
+    vizg.svalue as producername,
+    iif(w.sname is null, (select svalue from vals where vals.id=w.name_id),w.sname) as goodname,
+    abs(dd.quant) as quantity,
+    p.price_o as wholesaleprice,
+    p.price as price,
+    a.caption as pharm,
+    a.inn as pharmbin,
+ (select first 1 adr.param_value from params  adr
+ where adr.param_id='ORG_ADRESS'and adr.g$profile_id=d.g$profile_id) as pharmaddress,
+    '' as postindex,
+  coalesce( iif(d.doc_type=1,
+    (select first 1 a1.caption from agents a1
+    where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(p.id, p.g$profile_id)) ),(select first 1 a1.caption from agents a1 where a1.id =d.agent_id )),''),
+
+    coalesce(iif(d.doc_type=1,(select first 1 a1.inn from agents a1 where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(p.id, p.g$profile_id)) ),
+    (select first 1 a1.inn from agents a1 where a1.id =d.agent_id)),''),
+   coalesce( iif(d.doc_type=1,(select first 1 adr.addresstext from addrs adr join agents a11 on a11.id =(select first 1 AGENT_ID from pr_getmotherpart(p.id, p.g$profile_id))where adr.id=a11.factaddr_id  ),
+(select first 1 adr.addresstext from addrs adr join agents a11 on a11.id =d.agent_id)),''),
+    d.id||dd.id||d.g$profile_id,
+    d.commitdate,
+    (select quant from pr_get_warebase_from_date(d.commitdate,p.id,d.g$profile_id)),
+    (select g.webkassa from g$profiles g where g.id=d.g$profile_id),
+    cast(d.docdate as time) ,
+    w.barcode
+
+  from docs d
+    join doc_detail dd on dd.doc_id = d.id and dd.g$profile_id=d.g$profile_id
+    join parts p on p.id = dd.part_id and p.g$profile_id=dd.g$profile_id and p.part_type=0
+    join wares w on w.id = p.ware_id
+    join vals vizg on vizg.id=w.izg_id
+  --  join g$profiles g on g.id = d.g$profile_id
+    join agents a on a.email<>'' and a.email is not null
+     and char_length(a.email)<4 and a.email=cast(d.g$profile_id as dm_text)
+    where d.doc_type in (1,3,2) and d.docdate  between '{date_start} 00:00:00' and '{date_end} 23:59:59'
+    and d.status=1 and d.g$profile_id in ({profile_id})
+    and vizg.svalue<>''  and d.docdate is not null
+   -- order by d.docdate
+
+    and (select d2.agent_id from docs d2 where d2.id=p.doc_id and d2.g$profile_id=p.g$profile_id) not in (85,92)
+/*
+union
+
+select 1 as typeid,
+  extract(year from d.docdate)||iif(char_length(extract(month from d.docdate))=1,0||extract(month from d.docdate),
+    extract(month from d.docdate))||
+    iif(char_length(extract(day from d.docdate))=1,0||extract(day from d.docdate),extract(day from d.docdate))as saledate,
+    p.ware_id as externalgoodid,
+      (select svalue from vals v where v.id=w.izg_id)as producerName,
+ iif(w.sname is not null,w.sname,(select svalue from vals where vals.id=w.name_id)) as goodname,
+ abs(dd.quant)as quantity,
+ p.price_o as wholesaleprice,
+    p.price as price,
+
+ -- g.caption as pharm,
+    a.caption as pharm,
+    a.inn as pharmbin,
+  (select first 1 adr.param_value from params  adr
+ where adr.param_id='ORG_ADRESS'and adr.g$profile_id=d.g$profile_id) as pharmaddress,
+    '' as postindex,
+   iif(d.doc_type=1,
+    (select first 1 a1.caption from agents a1
+    where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(p.id, p.g$profile_id)) ),(select first 1 a1.caption from agents a1 where a1.id =d.agent_id )),
+    iif(d.doc_type=1,(select first 1 a1.inn from agents a1 where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(p.id, p.g$profile_id)) ),(select first 1 a1.inn from agents a1 where a1.id =d.agent_id)),
+    iif(d.doc_type=1,(select first 1 adr.addresstext from addrs adr join agents a11 on a11.id =(select first 1 AGENT_ID from pr_getmotherpart(p.id, p.g$profile_id))where adr.id=a11.factaddr_id  ),
+ (select first 1 adr.addresstext from addrs adr join agents a11 on a11.id =d.agent_id)),  d.id||dd.id||d.g$profile_id,
+    d.commitdate,
+    (select quant from pr_get_warebase_from_date(d.commitdate,p.id,d.g$profile_id)),
+    (select g.webkassa from g$profiles g where g.id=d.g$profile_id),
+    cast(d.docdate as time),
+    w.barcode as barcode
+
+  from  doc_detail dd
+
+left join docs d on d.id=dd.doc_id  and d.g$profile_id=dd.g$profile_id
+join parts p on p.id =dd.part_id and p.g$profile_id=dd.g$profile_id
+left join wares w on w.id=p.ware_id
+  join agents a on a.email<>'' and a.email is not null
+     and char_length(a.email)<4 and a.email=cast(d.g$profile_id as dm_text)
+join g$profiles g on g.id=d.g$profile_id and g.status=0
+
+where dd.g$profile_id=5 and dd.doc_commitdate between '{date_start}' and '{date_end}' and d.doc_type=1 and d.status=1 and d.docdate is not null 
+and dd.base_agent_id = (select first 1 g.webkassa from g$profiles g where id in({profile_id}))
+*/

@@ -1,0 +1,33 @@
+select distinct
+qq.sname,
+list(qq.price) as price,--qq.price,
+'',--
+qq.scountry,
+'',--qq.sizg,
+'',
+qq.ware_id,qq.scountry,
+list(qq.g$profile_id)as profile,
+list(cast (qq.quant as numeric(9,0))) as quant
+from (
+select  distinct
+            w.sname,
+          max(cast(w.price as numeric(9,0))) as price,
+            w.scountry,
+            w.sizg,
+            sum(w.quant) as quant,
+            w.ware_id  as ware_id
+            ,w.g$profile_id
+            from
+            warebase_g w
+        where w.g$profile_id in ({profile_id}) and w.ware_id is not null and w.quant>0.99 and w.sname is not null
+          group by
+          w.bcode_izg,
+            w.sname,
+         --   w.price,
+            w.scountry,
+            w.sizg,
+            w.g$profile_id,w.ware_id        )qq
+group by
+qq.ware_id   , qq.sname , qq.price--,qq.quant--,
+,qq.scountry
+--qq.sizg

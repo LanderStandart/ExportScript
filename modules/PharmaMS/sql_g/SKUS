@@ -1,0 +1,67 @@
+/*SKUS карточки товаров */
+select
+w.id,
+replace(replace(w.sname,ascii_char(13)||ascii_char(10),''),'|',''),
+0,
+0,
+'',
+coalesce((select first 1 price from warebase_g wg where wg.ware_id=w.id),(select avg(p.price) from parts p where p.ware_id=w.id)),
+coalesce((select first 1 price_o from warebase_g wg where wg.ware_id=w.id),(select avg(p.price_o) from parts p where p.ware_id=w.id)),
+coalesce((select first 1 price from warebase_g wg where wg.ware_id=w.id),(select avg(p.price) from parts p where p.ware_id=w.id))
+-coalesce((select first 1 price_o from warebase_g wg where wg.ware_id=w.id),(select avg(p.price_o) from parts p where p.ware_id=w.id)),
+1,
+1,
+'',
+'',--12
+'',
+'',
+coalesce((select svalue from vals v where id=w.izg_id),'')as izg,
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',--25
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+replace(replace(w.barcode,ascii_char(13)||ascii_char(10),''),'|',''), 
+'',
+'',
+'',
+'',--42
+0,
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',
+'',--57
+'{Year}',
+'{MONTH}',
+'{DAY}'
+
+from wares w
+where  w.sname is not null
+

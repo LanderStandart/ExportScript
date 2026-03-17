@@ -1,0 +1,44 @@
+select
+case w.doc_type
+ when 1 then 10
+ when 2 then 19
+ when 3 then 20
+ when 4 then 29
+ when 5 then 29
+ when 6 then 29
+ when 9 then 19
+ when 11 then 29
+ end as D_TYPE   ,
+ iif (w.doc_type=1,w.docnum,
+w.id||'_'||w.g$profile_id) as n_dok ,
+REPLACE(REPLACE(coalesce((select s from utpr_datetostr(w.docdate)),''), '.', ''), '.', '') as d_dok,
+(select caption from agents a where a.id=(select d.agent_id from docs d where d.id=(select doc_id from pr_getmotherpart(dd.part_id,w.g$profile_id)) and d.g$profile_id=w.g$profile_id)) as Supplier,
+(select coalesce(inn, '') from agents a where a.id=(select d.agent_id from docs d where d.id=(select doc_id from pr_getmotherpart(dd.part_id,w.g$profile_id))and d.g$profile_id=w.g$profile_id)) as Supplier_INN,
+iif (w.doc_type=3,w.device_num,'') as N_KKM,
+iif (w.doc_type=3,w.docnum,'')as N_Chek,
+iif (w.doc_type=3,(select username from users u where u.id=w.owner and u.g$profile_id=w.g$profile_id),'') as FIO_Chek,
+iif (abs(w.sum_dsc)>0,1,0) as Disk_T,
+dd.sum_dsc as Disk_Sum,
+abs(dd.summa_o) as Sum_zak,
+abs(dd.summa) as Sum_Rozn,
+0 as PP_Teg,
+wa.name_id as Drug_Code,
+wa.sname,
+wa.izg_id as Drug_Producer_Code,
+(select svalue from vals v where v.id=wa.izg_id) as Drug_Producer_Name,
+(select svalue from vals v where v.id=wa.country_id)  as Drug_Producer_Country,
+wa.barcode as Drug_Bar,
+p.price_o as Cena_zak,
+p.price as Cena_Rozn,
+abs(dd.quant) as Quant ,
+p.seria as Serial,
+coalesce((select s from utpr_datetostr(p.godendo)),'') as Godn,
+p.barcode as BArecode
+
+
+from docs w
+join doc_detail dd on dd.doc_id=w.id and dd.g$profile_id=w.g$profile_id
+join parts p on p.id=dd.part_id and p.g$profile_id=dd.g$profile_id
+join wares wa on wa.id = p.ware_id
+where w.doc_type in (1,2,3,4,5,6,9,11)
+and w.docdate between '{date_start}'and '{date_end}' and w.g$profile_id in ({profile})

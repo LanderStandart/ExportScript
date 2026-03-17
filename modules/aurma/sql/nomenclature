@@ -1,0 +1,6 @@
+select
+id as sku,
+sname as title,
+(select svalue from vals where id=w.izg_id) as brand,
+w.barcode
+from wares w

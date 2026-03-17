@@ -1,0 +1,21 @@
+select
+'{iddistr}'
+as IDDistr,
+cast (d.docdate as dm_date)as datedoc,
+ '{iddistr}'||d.g$profile_id as GLN,
+    p.ware_id,
+  -1*cast(coalesce(sum(dd.quant),0)as numeric (15,2))as quant,
+  0
+from wares_set_detail wsd
+join wares w on w.id=wsd.ware_id
+join parts p on p.ware_id=w.id
+join doc_detail dd on dd.part_id=p.id and dd.g$profile_id=p.g$profile_id
+join docs d on d.id = dd.doc_id and d.g$profile_id=dd.g$profile_id and d.doc_type in (3,9)
+and
+    d.docdate between '{datestart}'||' 00:00:00' and '{datestart}'||' 23:59:59'
+     and
+ d.g$profile_id in ({profile_id})
+--join g$profiles g on g.id=d.g$profile_id and g.status=0
+where wsd.wares_set_d$uuid='{wares_set}'
+group by d.docdate,d.g$profile_id,p.ware_id
+having abs( sum(dd.quant)) >0

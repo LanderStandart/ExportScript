@@ -1,0 +1,9 @@
+select  distinct
+g.id,
+g.caption as title,
+g.caption as description,
+g.parent_id
+
+from groups g
+where g.grouptable='PARTS.NAME_ID'
+and g.id in (select id from PR_GROUPTREE('1248','Группы для сайта'))and g.id not in(1181,1742)

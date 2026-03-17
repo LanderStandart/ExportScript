@@ -1,0 +1,7 @@
+Select
+w.g$profile_id,
+w.ware_id,
+w.price,
+w.quant
+from warebase_g w
+where w.g$profile_id in ({profile_id})  and w.quant>0.9

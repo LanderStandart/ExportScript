@@ -1,0 +1,101 @@
+#  Autor by Lander (c) 2021. Created for Standart-N LLT
+import json,sys,re
+import glob
+from datetime import datetime
+sys.path.insert(0, "./engine")
+from system import System
+from firebirdsql import Db
+from ftp import FTP_work
+from Archiv import Archiv
+from XMLcreate import XML
+
+class Kaspi(Db,System):
+    def __init__(self):
+        super().__init__(module=__name__)
+        self.DB = Db()
+        self.path_ini = __name__
+        self.conf = self.path_ini.upper()
+        self.path = self.read_ini(self.conf, 'PATH_EXPORT', self.conf)
+        self.shopID = self.read_ini(self.conf, 'shopID', self.conf)
+        self.existPath(self.path)
+        self.logger.info(f'Выгрузка в - {self.path}')
+        self.date_start = self.read_ini(self.conf, 'DATE_START', self.conf)
+
+    def get_Data(self, profile_id=None):
+        self.profile_id = profile_id
+        suffix = '_g' if self.profile_id else ''
+        self.profile_id = self.profile_id if self.profile_id else '1'
+
+        print(self.profile_id)
+        self.file_name = self.path + self.read_ini(self.conf, 'COMPANYID', self.conf)
+        print(self.file_name)
+
+        if not self.date_start:
+            self.date_start = datetime.now().strftime('%d.%m.%Y')
+
+        val = {'profile_id': self.profile_id}
+        sql_name = 'full'+suffix
+        self.data = self.DB.get_from_base(__name__, sql_name, val)
+
+        # СОЗДАЕМ ЭКЗЕМПЛЯР КЛАССА XML
+        xml_creator = XML()
+
+        attrib = {"date": datetime.now().strftime('%Y-%m-%d %H:%M'), "xmlns": "kaspiShopping","xmlns:xsi":"http://www.w3.org/2001/XMLSchema-instance",
+                  "xsi:schemaLocation":"kaspiShopping http://kaspi.kz/kaspishopping.xsd"}
+        
+        # ИСПОЛЬЗУЕМ ЭКЗЕМПЛЯР, А НЕ КЛАСС
+        gl_root = xml_creator.add_root(root='kaspi_catalog', attrib=attrib)
+        root = gl_root
+
+        # ВСЕ ВЫЗОВЫ ЧЕРЕЗ ЭКЗЕМПЛЯР
+        xml_creator.add_element('company', root, data=self.read_ini(self.conf, 'COMPANY', self.conf))
+        xml_creator.add_element('merchantid', root, data=self.read_ini(self.conf, 'merchantid', self.conf))
+
+        root1 = xml_creator.add_element('offers', gl_root)
+        
+        for s in self.data:
+            attrib = {"sku": s[5]}
+            offer = xml_creator.add_element('offer', root1, attrib=attrib)
+            xml_creator.add_element('model', offer, data=s[0])
+            
+            avail = xml_creator.add_element('availabilities', offer)
+            citiprice = xml_creator.add_element('cityprices', offer)
+            
+            if self.profile_id:
+                ShopID = json.loads(self.read_ini(self.conf, 'SHOPID', self.conf).replace("'", '"'))
+                CityID = json.loads(self.read_ini(self.conf, 'cityID', self.conf).replace("'", '"'))
+                
+                IDS = str(s[6]).split(',')
+                PRI = str(s[1]).split(',')
+                STK = str(s[7]).split(',')
+                STOCKCOUNT = dict(zip(IDS, STK))
+                PRICES = dict(zip(IDS, PRI))
+                
+                citilast = ''
+                for ID in IDS:
+                    shop = ShopID[ID]
+                    city = CityID[ID]
+
+                    attrib = {"available": "yes", "storeId": f'{shop}', "stockCount": f'{STOCKCOUNT[ID]}'}
+                    xml_creator.add_element('availability', avail, attrib=attrib)
+
+                    attrib = {"cityId": city}
+                    if city != citilast: 
+                        xml_creator.add_element('cityprice', citiprice, data=PRICES[ID], attrib=attrib)
+                        citilast = city
+
+        # СОХРАНЕНИЕ ТОЖЕ ЧЕРЕЗ ЭКЗЕМПЛЯР
+        xml_creator.save_file(root=gl_root, filename=f'{self.file_name}.xml')
+        FTP_work(self.conf).upload_FTP('./' + f'{self.file_name}.xml', extpath=str(self.read_ini(self.conf, 'FTP_PATH', self.path_ini)), isbynary=True)
+
+    def chk_file(self, Login):
+        self.logger.info(f'{self.path}{Login}_*')
+        path = f'{self.path}{Login}_*'
+        try:
+            list_of_files = glob.glob(path)
+            latest_file = max(list_of_files, key=os.path.getctime)
+            file_time = datetime.fromtimestamp(os.path.getmtime(latest_file)).strftime('%d.%m.%Y')
+            res = 1 if file_time == datetime.now().strftime('%d.%m.%Y') else 0
+            return res
+        except:
+            return 0

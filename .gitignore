@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+/export/**/*.*
+# Logs
+logs/
+*.log
+*.log.*
+modules/s3/config.ini
+.env
+# modules/s3/config.ini
+/venv/**

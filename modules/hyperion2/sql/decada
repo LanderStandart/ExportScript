@@ -1,0 +1,55 @@
+select distinct r.* from (select 
+   typeid,
+   '{date_go}' as date_go ,
+   product_id,
+   goodname,
+   barcode,
+   producerName,
+   sum(quantity)as quantity,
+   '' as price,
+   '' as Purchaseprice,
+   profile_id,
+   pharm,pharmaddress,
+   
+  partner_id,
+  
+coalesce(distr,'')  as distr,
+coalesce ( distrinn,'') as  distrinn
+  from(  select
+    iif (d.doc_type in(3),3,iif (d.doc_type in(1),1,iif(d.doc_type in(2),5,'')))as typeid,
+    w.id as product_id,
+    d1.part_id,
+    iif(w.sname is not null,w.sname,(select svalue from vals where vals.id=w.name_id)) as goodname,
+
+    (select svalue from vals v where v.id=w.izg_id)as producerName,
+    g.caption as pharm,
+
+   '' as pharmaddress,
+   w.barcode as barcode,
+     abs(sum(d1.quant))as quantity,
+g.id as profile_id,
+(select first 1 a1.inn from agents a1 where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(d1.part_id, d1.g$profile_id)) )as PARTNER_ID,
+    (select first 1 a1.caption from agents a1
+    where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(d1.part_id, d1.g$profile_id)) )as distr,
+
+   (select first 1 a1.inn from agents a1 where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(d1.part_id, d1.g$profile_id)) )as distrinn
+
+
+
+ from  doc_detail d1
+ left join docs d on d1.doc_id=d.id and d1.g$profile_id=d.g$profile_id
+ join parts p on p.id=d1.part_id and p.g$profile_id=d1.g$profile_id and p.part_type=0
+ join g$profiles g on g.id=d.g$profile_id and g.status=0
+ left join wares w on w.id = p.ware_id
+
+
+ where d.docdate between '{date_start} 00:00:00' and '{date_end} 23:59:59'   and w.sname is not null
+ and d.doc_type in (1,3,2) and d.status=1 and d.g$profile_id in ({profile_id})
+and (select d2.agent_id from docs d2 where d2.id=p.doc_id and d2.g$profile_id=p.g$profile_id) not in (85,92) 
+  Group by d.doc_type,d1.part_id,w.sname,g.caption,w.name_id,w.izg_id,w.barcode,w.id,d1.g$profile_id,g.id)www
+
+  group by typeid,product_id,goodname,producername,pharm,pharmaddress,barcode,profile_id ,PARTNER_ID,
+   distr,
+  distrinn 
+)r
+where quantity>0

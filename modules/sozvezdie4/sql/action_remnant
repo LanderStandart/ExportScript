@@ -1,0 +1,47 @@
+SELECT
+    query.map_pharmacy_id,
+    query.batch_id,
+    query.dates,
+    CAST(query.opening_balance AS DM_DOUBLE) AS opening_balance,
+    CAST(query.closing_balance AS DM_DOUBLE) AS closing_balance,
+    CAST(query.opening_balance * query.price_o AS DM_DOUBLE) AS input_purchasing_price_balance,
+    CAST(query.closing_balance * query.price_o AS DM_DOUBLE) AS output_purchasing_price_balance,
+    CAST(query.opening_balance * query.price AS NUMERIC(10,2)) AS input_retail_price_balance,
+    CAST(query.closing_balance * query.price AS DM_DOUBLE) AS output_retail_price_balance,
+    CAST(query.price AS DM_DOUBLE),
+    CAST(query.price_o AS DM_DOUBLE),
+    query.updatedt
+FROM (
+    SELECT
+        '{departmentcode}' AS map_pharmacy_id,
+        p.id AS batch_id,
+        -- !!! ИСПРАВЛЕНО: Время обнуляется
+        CAST(CAST('{date_end}' AS DATE) AS VARCHAR) || 'T00:00:00' AS dates,
+        COALESCE(open_bal.sum_quant, 0) AS opening_balance,
+        COALESCE(close_bal.sum_quant, 0) AS closing_balance,
+        p.price,
+        p.price_o,
+        '{date_end}' AS updatedt
+    FROM parts p
+    LEFT JOIN (
+        SELECT
+            dd.part_id,
+            SUM(dd.quant) AS sum_quant
+        FROM doc_detail dd
+        JOIN docs d ON dd.doc_id = d.id
+        WHERE dd.part_id IN ({pids})
+          AND d.docdate < '{date_start} 00:00:00'
+        GROUP BY dd.part_id
+    ) open_bal ON p.id = open_bal.part_id
+    LEFT JOIN (
+        SELECT
+            dd.part_id,
+            SUM(dd.quant) AS sum_quant
+        FROM doc_detail dd
+        JOIN docs d ON dd.doc_id = d.id
+        WHERE dd.part_id IN ({pids})
+          AND d.docdate <= '{date_end} 23:59:59'
+        GROUP BY dd.part_id
+    ) close_bal ON p.id = close_bal.part_id
+    WHERE p.id IN ({pids})
+) query

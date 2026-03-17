@@ -1,0 +1,1 @@
+Select  id from g$profiles where id not in(0,1,2,3,4,5,16,63,129,143,165,171) and  DESCRIPTION containing({baseagent}) 

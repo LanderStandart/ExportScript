@@ -1,0 +1,13 @@
+select
+ g$profile_id,
+ device_num,
+ sprofile,
+ Commitdate,
+ Sowner,
+ cast(Summa as numeric(12,0)) as summa,
+ stype,
+ sjob,
+ fio,
+ d$srvupddt,
+cast(SUMM_DYA_AFTER as numeric(15,2)) as SUMM_DYA_AFTER
+from PR_GET_CAH_DOCS_SAP2025

@@ -1,0 +1,22 @@
+select
+w.id as product_id,
+w.sname as title,
+'' as sub_title,
+w.id as article,
+(select svalue from vals v where v.id=w.country_id)as country,
+(select svalue from vals v where v.id=w.izg_id)as manufacturer,
+'' as instruction,
+'' as description,
+'' as composition,
+'false',
+'false',
+'false',
+w.barcode,
+(select first 1  gd.group_id from group_detail gd where gd.group_id in (select id from PR_GROUPTREE('1248','Группы для сайта'))
+and gd.grouptable='PARTS.NAME_ID' and gd.grouptable_id=w.name_id )as category
+
+from wares w
+where exists (select gd.group_id from group_detail gd where gd.group_id in (select id from PR_GROUPTREE('1248','Группы для сайта'))
+and gd.grouptable='PARTS.NAME_ID' and gd.grouptable_id=w.name_id)
+and exists (select dd.id from doc_detail dd join parts p on p.id=dd.part_id and p.g$profile_id=dd.g$profile_id and p.ware_id=w.id)
+--{}

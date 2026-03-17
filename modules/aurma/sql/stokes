@@ -1,0 +1,8 @@
+select
+w.ware_id as sku,
+cast(w.g$profile_id as dm_text) as store_id,
+cast(w.quant as numeric(9,0)) as quant,
+cast(w.price as numeric(9,0)) as price
+
+from warebase_g w
+where w.quant>0.999 and w.g$profile_id in ({profile_id})
