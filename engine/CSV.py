@@ -3,8 +3,11 @@
 import sys
 import csv
 import locale
-sys.path.insert(0, ".")
-from system import System
+try:
+    from engine.system import System
+except ImportError:
+    sys.path.insert(0, ".")
+    from system import System
 
 class CSV_File(System):
     def __init__(self):

@@ -1,3 +1,4 @@
 dotenv
 pytz
 charset_normalizer
+paramiko

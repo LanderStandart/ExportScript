@@ -1,5 +1,6 @@
+from pathlib import Path
 from engine.system import System
-import paramiko, os
+import paramiko, os, sys
 from tqdm import tqdm
 from paramiko import SSHClient, SFTPClient
 
@@ -32,6 +33,19 @@ class SFTPHandler(System):
         
         self.logger.info(f"Configured to connect to {self.username}@{self.host}:{self.port}")
 
+    def _get_app_base_dir(self):
+        """Return the application base directory for relative paths."""
+        if getattr(sys, 'frozen', False):
+            return Path(sys.executable).resolve().parent
+        return Path(__file__).resolve().parent.parent
+
+    def _resolve_private_key_path(self):
+        """Resolve SSH key path for source and packaged app."""
+        key_path = Path(os.path.expanduser(self.private_key_path))
+        if not key_path.is_absolute():
+            key_path = self._get_app_base_dir() / key_path
+        return key_path.resolve()
+
     def connect(self):
         """Устанавливаем соединение с SFTP сервером"""
         self.logger.info("Attempting to establish SFTP connection")
@@ -42,9 +56,10 @@ class SFTPHandler(System):
             self.logger.info("SSH client initialized")
             
             # Загружаем приватный ключ
-            self.logger.info(f"Loading private key from {self.private_key_path}")
+            key_path = self._resolve_private_key_path()
+            self.logger.info(f"Loading private key from {key_path}")
             private_key = paramiko.RSAKey.from_private_key_file(
-                filename=os.path.expanduser(self.private_key_path),
+                filename=str(key_path),
                 password=self.passphrase
             )
             

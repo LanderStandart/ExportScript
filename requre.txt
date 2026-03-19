@@ -6,3 +6,4 @@ configparser~=7.1.0
 charset-normalizer~=3.4.1
 future~=1.0.0
 requests~=2.32.3
+paramiko~=3.5.1

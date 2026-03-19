@@ -13,10 +13,19 @@ from engine.processor import ExportProcessor
 from thread_manager.registry import shutdown_all_threads
 from config import MAX_THREAD_DEPTH, MAX_TOTAL_THREADS, MAX_THREADS_PER_LEVEL
 
+def preload_runtime_dependencies():
+    """Preload optional binary-heavy deps in the main thread before workers start."""
+    try:
+        import paramiko  # noqa: F401
+        import engine.sftp  # noqa: F401
+    except Exception as e:
+        print(f"Предзагрузка SFTP-зависимостей не выполнена: {e}")
+
 def main():
     """Главная функция приложения"""
     try:
         # Создаем процессор выгрузок
+        preload_runtime_dependencies()
         processor = ExportProcessor()
         
         # Обработка выгрузки по аргументу командной строки

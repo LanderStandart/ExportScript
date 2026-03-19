@@ -1,15 +1,10 @@
 # Autor by Lander (c) 2021. Created for Standart-N LLT
-from pathlib import Path
-import sys
 import datetime
-import os
-from tqdm import tqdm
-sys.path.insert(0, "./engine")
-from system import System
-from firebirdsql import Db
-from CSV import CSV_File
-
-from sftp import SFTPHandler  # Импортируем ваш внешний класс SFTP
+import json
+from engine.system import System
+from engine.firebirdsql import Db
+from engine.CSV import CSV_File
+from engine.sftp import SFTPHandler
 
 class Wolt(Db, System):
     def __init__(self):
@@ -24,8 +19,9 @@ class Wolt(Db, System):
         self.nac = self.read_ini(sections,'NAC',sections)
         self.group = self.read_ini(sections,'GROUP',sections)
         self.weight_group = self.read_ini(sections,'WEIGHT_GROUP',sections)
-        
+        self.venue_id = self.read_ini(sections,'VENUE_ID',sections)
         self.path = f'./export/{__name__}/'
+        self.period = ''
         self.existPath(self.path)
 
         self.LAST_RUN_FLAG_FILE = 'last_full_export_date.flag'
@@ -86,7 +82,7 @@ class Wolt(Db, System):
         if self._use_sftp():
             self.logger.info('Using SFTP for file transfer')
             if self.sftp_client:
-                remote_path = self.conf.get('SFTP_REMOTE_PATH')+subfolder
+                remote_path = subfolder
                 self.logger.info(f"Attempting to upload {filename} to remote path: {remote_path}")
                 result = self.sftp_client.upload_file(filename, remote_path)
                 if result:
@@ -101,6 +97,35 @@ class Wolt(Db, System):
             self.logger.info("SFTP is disabled in configuration")
             return False
 
+    def _build_remote_path(self, folder_name):
+        """Build full remote upload path for common and profile exports."""
+        venue_id = self._get_venue_id()
+        if self.profile_id and venue_id:
+            return f'/{venue_id}/{folder_name}'
+        if self.profile_id:
+            return f'/{folder_name}'
+
+        base_remote_path = (self.conf.get('SFTP_REMOTE_PATH') or '.').rstrip('/')
+        return f'{base_remote_path}/{folder_name}'
+
+    def _get_venue_id(self):
+        """Resolve venue_id from config string or mapping by profile_id."""
+        if not self.venue_id:
+            return None
+
+        if not self.profile_id:
+            return self.venue_id
+
+        try:
+            venue_map = json.loads(self.venue_id)
+        except (TypeError, ValueError):
+            return self.venue_id
+
+        if isinstance(venue_map, dict):
+            return venue_map.get(str(self.profile_id)) or venue_map.get(self.profile_id)
+
+        return self.venue_id
+
     def get_Data(self, profile_id=None):
         self.logger.info("Starting data export process")
         self.profile_id = profile_id
@@ -109,9 +134,9 @@ class Wolt(Db, System):
 
         # Обработка inventory_updates
         if self._is_first_run_today():
-            val = {'nac': self.nac, 'group': self.group, 'weight_group': self.weight_group}
+            val = {'nac': self.nac, 'group': self.group, 'weight_group': self.weight_group,'profile_id':self.profile_id}
         else:
-            val = {'nac': self.nac, 'group': self.group, 'weight_group': self.weight_group,'period':self.period}
+            val = {'nac': self.nac, 'group': self.group, 'weight_group': self.weight_group,'period':self.period,'profile_id':self.profile_id}
 
         task = 'inventory_updates'
         self.logger.info(f"Processing {task} data")
@@ -122,13 +147,13 @@ class Wolt(Db, System):
         filename = f'{self.path}/{task}'
         self.logger.info(filename)
         self.CSV_File.create_csv(filename, data, head)
-        self._upload_file(f'{filename}.csv',subfolder='/INVENTORY_UPDATE_CSV')
+        self._upload_file(f'{filename}.csv', subfolder=self._build_remote_path('INVENTORY_UPDATE_CSV'))
 
         # Обработка price_updates
         if self._is_first_run_today():
-            val = {'nac': self.nac, 'group': self.group}
+            val = {'nac': self.nac, 'group': self.group,'profile_id':self.profile_id}
         else:
-            val = {'nac': self.nac, 'group': self.group,'period':self.period}
+            val = {'nac': self.nac, 'group': self.group,'period':self.period,'profile_id':self.profile_id}
             
         task = 'price_updates'
         self.logger.info(f"Processing {task} data")
@@ -137,11 +162,17 @@ class Wolt(Db, System):
         data = self.DB.get_from_base(__name__, task, val=val) if self.profile_id else self.DB.get_from_base(__name__, task, profile=suffix, val=val)
         filename = f'{self.path}/{task}'
         self.CSV_File.create_csv(filename, data, head)
-        self._upload_file(f'{filename}.csv',subfolder='/ITEM_UPDATE_CSV')
+        self._upload_file(f'{filename}.csv', subfolder=self._build_remote_path('ITEM_UPDATE_CSV'))
+
+    def close(self):
+        """Explicitly close SFTP resources before interpreter shutdown."""
+        if hasattr(self, 'sftp_client') and self.sftp_client:
+            try:
+                self.sftp_client.disconnect()
+            except Exception:
+                pass
+            finally:
+                self.sftp_client = None
 
     def __del__(self):
-        """Деструктор для корректного закрытия соединений"""
-        self.logger.info("Cleaning up Wolt instance")
-        if hasattr(self, 'sftp_client') and self.sftp_client:
-            self.logger.info("Closing SFTP connection")
-            self.sftp_client.disconnect()
+        pass
