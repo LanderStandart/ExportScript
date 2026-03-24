@@ -1,55 +1,91 @@
-select distinct r.* from (select 
-   typeid,
-   '{date_go}' as date_go ,
-   product_id,
-   goodname,
-   barcode,
-   producerName,
-   sum(quantity)as quantity,
-   '' as price,
-   '' as Purchaseprice,
-   profile_id,
-   pharm,pharmaddress,
-   
-  partner_id,
-  
-coalesce(distr,'')  as distr,
-coalesce ( distrinn,'') as  distrinn
-  from(  select
-    iif (d.doc_type in(3),3,iif (d.doc_type in(1),1,iif(d.doc_type in(2),5,'')))as typeid,
-    w.id as product_id,
-    d1.part_id,
-    iif(w.sname is not null,w.sname,(select svalue from vals where vals.id=w.name_id)) as goodname,
-
-    (select svalue from vals v where v.id=w.izg_id)as producerName,
-    g.caption as pharm,
-
-   '' as pharmaddress,
-   w.barcode as barcode,
-     abs(sum(d1.quant))as quantity,
-g.id as profile_id,
-(select first 1 a1.inn from agents a1 where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(d1.part_id, d1.g$profile_id)) )as PARTNER_ID,
-    (select first 1 a1.caption from agents a1
-    where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(d1.part_id, d1.g$profile_id)) )as distr,
-
-   (select first 1 a1.inn from agents a1 where a1.id = (select first 1 AGENT_ID from pr_getmotherpart(d1.part_id, d1.g$profile_id)) )as distrinn
-
-
-
- from  doc_detail d1
- left join docs d on d1.doc_id=d.id and d1.g$profile_id=d.g$profile_id
- join parts p on p.id=d1.part_id and p.g$profile_id=d1.g$profile_id and p.part_type=0
- join g$profiles g on g.id=d.g$profile_id and g.status=0
- left join wares w on w.id = p.ware_id
-
-
- where d.docdate between '{date_start} 00:00:00' and '{date_end} 23:59:59'   and w.sname is not null
- and d.doc_type in (1,3,2) and d.status=1 and d.g$profile_id in ({profile_id})
-and (select d2.agent_id from docs d2 where d2.id=p.doc_id and d2.g$profile_id=p.g$profile_id) not in (85,92) 
-  Group by d.doc_type,d1.part_id,w.sname,g.caption,w.name_id,w.izg_id,w.barcode,w.id,d1.g$profile_id,g.id)www
-
-  group by typeid,product_id,goodname,producername,pharm,pharmaddress,barcode,profile_id ,PARTNER_ID,
-   distr,
-  distrinn 
-)r
-where quantity>0
+select
+    g.typeid,
+    '{date_go}' as date_go,
+    g.product_id,
+    w.sname as goodname,
+    w.barcode,
+    vizg.svalue as producername,
+    g.quantity,
+    '' as price,
+    '' as purchaseprice,
+    g.profile_id,
+    gp.caption as pharm,
+    '' as pharmaddress,
+    coalesce(cast(g.mother_agent_id as varchar(100)), '') as partner_id,
+    coalesce(a1.caption, '') as distr,
+    coalesce(a1.inn, '') as distrinn
+from (
+    select
+        x.typeid,
+        x.product_id,
+        x.profile_id,
+        x.mother_agent_id,
+        sum(x.quantity) as quantity
+    from (
+        select
+            r.typeid,
+            r.product_id,
+            r.profile_id,
+            (
+                select first 1 agent_id
+                from pr_getmotherpart(r.part_id, r.profile_id)
+            ) as mother_agent_id,
+            r.quantity
+        from (
+            select
+                case d.doc_type
+                    when 3 then 3
+                    when 1 then 1
+                    when 2 then 5
+                    else null
+                end as typeid,
+                p.ware_id as product_id,
+                d.g$profile_id as profile_id,
+                d1.part_id,
+                abs(sum(d1.quant)) as quantity
+            from docs d
+            join doc_detail d1
+                on d.id = d1.doc_id
+               and d.g$profile_id = d1.g$profile_id
+            join parts p
+                on p.id = d1.part_id
+               and p.g$profile_id = d1.g$profile_id
+               and p.part_type = 0
+            join wares w
+                on w.id = p.ware_id
+            where d.docdate between '{date_start} 00:00:00' and '{date_end} 23:59:59'
+              and d.doc_type in (1, 3, 2)
+              and d.status = 1
+              and d.g$profile_id in ({profile_id})
+              and w.sname is not null
+              {rep_id_condition}
+              
+            group by
+                case d.doc_type
+                    when 3 then 3
+                    when 1 then 1
+                    when 2 then 5
+                    else null
+                end,
+                p.ware_id,
+                d.g$profile_id,
+                d1.part_id,
+                d1.g$profile_id
+        ) r
+    ) x
+    group by
+        x.typeid,
+        x.product_id,
+        x.profile_id,
+        x.mother_agent_id
+    having sum(x.quantity) > 0
+) g
+join wares w
+    on w.id = g.product_id
+left join vals vizg
+    on vizg.id = w.izg_id
+join g$profiles gp
+    on gp.id = g.profile_id
+   and gp.status = 0
+left join agents a1
+    on a1.id = g.mother_agent_id

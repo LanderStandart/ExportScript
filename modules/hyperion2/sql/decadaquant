@@ -11,7 +11,9 @@ sum(w.quant)
 
  from warebase_d w
  join parts p on p.id=w.part_id and p.g$profile_id=w.g$profile_id
+ join wares ws on ws.id = p.ware_id
 where w.g$profile_id in({profile_id}) and w.doc_commitdate='{date_start}'
-and (select d2.agent_id from docs d2 where d2.id=p.doc_id and d2.g$profile_id=p.g$profile_id) not in (85,92)
+ {rep_id_condition}
+ 
 group by w.g$profile_id,p.ware_id
 having sum(w.quant) >0

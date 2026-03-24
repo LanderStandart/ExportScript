@@ -10,7 +10,7 @@ sum(wd.quant) as quant
  join parts p on p.id=wd.part_id and p.g$profile_id=wd.g$profile_id
  join wares w on w.id=p.ware_id
  left join vals vizg on vizg.id=w.izg_id
- where wd.doc_commitdate='{datestart}' and wd.quant>0 and wd.g$profile_id in ({profile_id})
+ where wd.doc_commitdate='{datestart}' and wd.quant>0 and wd.g$profile_id in ({profile_id}){rep_id_condition}
  group by
  wd.g$profile_id,
 p.ware_id,

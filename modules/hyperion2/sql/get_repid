@@ -1,0 +1,14 @@
+with brands(val) as (
+    {brand_cte}
+)
+select distinct
+    v.id as rep_id
+from vals v
+join wares w on w.rep_id = v.id
+where v.vtype = 3
+  and exists (
+      select 1
+      from brands b
+      where v.svalue containing trim(b.val)
+  )
+order by v.id

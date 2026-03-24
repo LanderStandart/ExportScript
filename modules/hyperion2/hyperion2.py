@@ -4,6 +4,7 @@ import sys,os
 import base64
 import requests
 import datetime
+import configparser
 from requests.auth import HTTPBasicAuth
 from calendar import monthrange
 from tqdm import tqdm
@@ -31,21 +32,240 @@ class Hyperion2(Db,System):
 
 
         self.group_id = self.read_ini(self.conf, 'group_id', self.path_ini)
+        self.profile_id = profile_id
+        self.base = None
+        self.Logins = None
+        self.token = None
+        self._context_profile_id = None
+
+    @staticmethod
+    def _escape_sql_literal(value):
+        return str(value).replace("'", "''")
+
+    def _format_sql_in_list(self, values):
+        return ','.join(f"'{self._escape_sql_literal(value)}'" for value in values)
+
+    @staticmethod
+    def _strip_quotes(value):
+        value = str(value).strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            return value[1:-1].strip()
+        return value
+
+    @staticmethod
+    def _normalize_brands(raw_brands):
+        if not raw_brands:
+            return []
+
+        if isinstance(raw_brands, str):
+            return [brand.strip() for brand in raw_brands.split(',') if brand.strip()]
+
+        return [str(brand).strip() for brand in raw_brands if str(brand).strip()]
+
+    @staticmethod
+    def _normalize_profile_ids(raw_profile_id):
+        if not raw_profile_id:
+            return []
+
+        if isinstance(raw_profile_id, str):
+            values = raw_profile_id.split(',')
+        elif isinstance(raw_profile_id, (list, tuple, set)):
+            values = raw_profile_id
+        else:
+            values = [raw_profile_id]
+
+        result = []
+        seen = set()
+
+        for value in values:
+            profile = str(value).strip()
+            if not profile or profile in seen:
+                continue
+            seen.add(profile)
+            result.append(profile)
+
+        return result
+
+    def _read_positive_int_config(self, option, default):
+        raw_value = str(self._read_config_value(option, str(default))).strip()
+        try:
+            parsed = int(raw_value)
+        except (TypeError, ValueError):
+            self.logger.warning(f'Некорректное значение {option}={raw_value}, использую {default}')
+            return default
+
+        return parsed if parsed > 0 else default
+
+    @staticmethod
+    def _chunk_list(values, batch_size):
+        return [values[index:index + batch_size] for index in range(0, len(values), batch_size)]
+
+    def _fetch_rows_by_profile_batches(self, sql_file, values, batch_option='decada_batch_size', default_batch_size=1):
+        profile_id = values.get('profile_id')
+        profile_list = self._normalize_profile_ids(profile_id)
+
+        if len(profile_list) <= 1:
+            return self.DB.get_from_base(__name__, sql_file, values)
+
+        batch_size = self._read_positive_int_config(batch_option, default_batch_size)
+        batches = self._chunk_list(profile_list, batch_size)
+        result = []
+
+        self.logger.info(
+            f'{sql_file}: запускаю {len(batches)} батч(ей) по {batch_size} профил(ю/ям), всего профилей={len(profile_list)}'
+        )
+
+        for batch_index, batch_profiles in enumerate(batches, start=1):
+            batch_values = dict(values)
+            batch_values['profile_id'] = ','.join(batch_profiles)
+            self.logger.info(
+                f'{sql_file}: батч {batch_index}/{len(batches)} profile_id={batch_values["profile_id"]}'
+            )
+            batch_rows = self.DB.get_from_base(__name__, sql_file, batch_values)
+            if batch_rows:
+                result.extend(batch_rows)
+
+        return result
+
+    def _read_config_value(self, option, default=''):
+        config = configparser.ConfigParser()
+        path_ini = os.path.join(os.getcwd(), 'modules', self.path_ini.lower(), 'config.ini')
+        config.read(path_ini)
+
+        if config.has_option(self.conf, option):
+            return config.get(self.conf, option)
+
+        return default
+
+    def _read_brands_config(self):
+        return self._read_config_value('brands', '')
+
+    def _get_entity_candidates(self):
+        raw_entity = self._read_config_value('entity', '')
+        if not raw_entity:
+            return []
+
+        entities = []
+        for item in str(raw_entity).split(','):
+            value = self._strip_quotes(item)
+            if value:
+                entities.append(value)
+
+        return entities
+
+    def _use_getbase(self):
+        raw_value = str(self._read_config_value('use_getbase', '1')).strip().lower()
+        return raw_value not in ('0', 'false', 'no', 'off')
+
+    def _resolve_base_from_query(self):
+        if not self.profile_id:
+            return ''
+
+        rows = self.DB.get_from_base(self.path_ini, 'getbase', {"profile_id": self.profile_id})
+        if rows and rows[0] and rows[0][0] is not None:
+            return str(rows[0][0]).strip()
+
+        return ''
+
+    def _resolve_base_key(self, login_config):
+        if self._use_getbase():
+            base_key = self._resolve_base_from_query()
+            if base_key:
+                self.logger.info(f'GETBASE -> {base_key}')
+                return base_key
+
+            self.logger.warning('getbase не вернул значение, пробую fallback из config.ini')
+
+        entity_candidates = self._get_entity_candidates()
+        if entity_candidates:
+            if len(entity_candidates) > 1:
+                self.logger.warning(f"В ENTITY указано несколько значений, использую первое: {entity_candidates[0]}")
+            return entity_candidates[0]
+
+        if isinstance(login_config, dict):
+            if self.profile_id and str(self.profile_id) in login_config:
+                return str(self.profile_id)
+
+            if len(login_config) == 1:
+                return next(iter(login_config))
+
+        return ''
+
+    def ensure_base_context(self, profile_id=None):
+        if profile_id is not None:
+            self.profile_id = profile_id
+
+        if self._context_profile_id == self.profile_id and self.token:
+            return
+
+        raw_login = self.read_ini(self.conf, 'LOGIN', self.conf)
+        try:
+            login_config = json.loads(raw_login.replace("'", '"'))
+        except (TypeError, json.JSONDecodeError):
+            login_config = raw_login
+
+        base_key = self._resolve_base_key(login_config)
+
+        if isinstance(login_config, dict):
+            if base_key and base_key in login_config:
+                token = login_config[base_key]
+            elif len(login_config) == 1:
+                base_key = next(iter(login_config))
+                token = login_config[base_key]
+                self.logger.warning(f"Ключ базы не определен, использую единственный LOGIN ключ: {base_key}")
+            else:
+                raise KeyError(f'Не удалось определить ключ LOGIN для profile_id={self.profile_id}')
+        else:
+            token = login_config
+
+        self.base = base_key
+        self.Logins = token
+        self.token = token
+        self._context_profile_id = self.profile_id
+        self.logger.info(f'Base context -> base={self.base}, profile_id={self.profile_id}')
+
+    def get_rep_ids(self, brands=None, as_string=True):
+        raw_brands = brands if brands is not None else self._read_brands_config()
+        brand_list = self._normalize_brands(raw_brands)
+
+        if not brand_list:
+            self.logger.info('Список брендов пуст, rep_id фильтр не применен')
+            return '' if as_string else []
+
+        brand_cte = '\n    union all\n    '.join(
+            f"select cast('{self._escape_sql_literal(brand)}' as varchar(100)) from rdb$database"
+            for brand in brand_list
+        )
+
+        rows = self.DB.get_from_base(__name__, 'get_repid', {'brand_cte': brand_cte})
+        rep_ids = [row[0] for row in rows if row and row[0] is not None]
+
+        if not rep_ids:
+            self.logger.warning(f"Не найдены rep_id для брендов: {', '.join(brand_list)}")
+            return '' if as_string else []
+
+        self.logger.info(f"Получены rep_id для брендов {', '.join(brand_list)}: {rep_ids}")
+        return self._format_sql_in_list(rep_ids) if as_string else rep_ids
+
+    def get_rep_id_condition(self, brands=None, field_name='w.rep_id'):
+        brand_list = self._normalize_brands(brands if brands is not None else self._read_brands_config())
+
+        if not brand_list:
+            self.logger.info('Список брендов пуст, условие по rep_id не добавлено')
+            return ''
+
+        rep_ids = self.get_rep_ids(brands=brand_list, as_string=False)
+        if not rep_ids:
+            self.logger.warning(f"Для брендов {', '.join(brand_list)} rep_id не найдены, выборка будет пустой")
+            return '\n  and 1=0'
+
+        rep_ids_str = self._format_sql_in_list(rep_ids)
+        return f'\n  and {field_name} in ({rep_ids_str})'
 
     def get_Data(self, date_start=None, type_no=None, profile_id=None):
         self.profile_id = profile_id
         self.logger.info(f'Profile -> {self.profile_id}')
-        self.base = self.DB.get_from_base(self.path_ini, 'getbase', {"profile_id": self.profile_id})[0][
-            0] if self.profile_id else 1
-        self.logger.info(f'GETBASE-> {self.base}')
-        self.base = self.DB.get_from_base(self.path_ini,'getbase',{"profile_id":self.profile_id})[0][0] if self.profile_id else 1
-        self.Logins = json.loads(self.read_ini(self.conf, 'LOGIN', self.conf).replace("'", '"'))[str(self.base)]
-        self.logger.error(self.Logins) 
-
-      #  self.Logins = json.loads(self.read_ini(self.conf, 'LOGIN', self.conf).replace("'", '"'))[
-       #     str(self.base)] if self.base else self.read_ini(self.conf, 'LOGIN', self.conf)
-        #    self.password = json.loads(self.read_ini(self.conf, 'PASS', self.conf).replace("'", '"'))[str(self.base)] if self.base  else self.read_ini(self.conf, 'PASS', self.conf)
-        self.token = self.Logins
+        self.ensure_base_context(profile_id=self.profile_id)
         self.logger.info(f'{date_start}_-{self.Logins}__ {self.base}_{self.profile_id}')
         #  exit
         if not date_start:
@@ -53,15 +273,16 @@ class Hyperion2(Db,System):
 
 
         self.date_start = self.getDate() if not date_start else date_start
+        rep_id_condition = self.get_rep_id_condition()
 
         print(self.date_start + '   ' + datetime.datetime.now().strftime('%H'))
     
         if self.profile_id:
             val = {'date_start': self.date_start, 'date_end': self.date_start, 'profile_id': self.profile_id,
-                    'base_agent': self.base, 'group_id': self.group_id}
+                    'base_agent': self.base, 'group_id': self.group_id, 'rep_id_condition': rep_id_condition}
             self.data = self.DB.get_from_base(__name__, 'move', val)
         else:
-            val = {'date_start': self.date_start, 'date_end': self.date_start}
+            val = {'date_start': self.date_start, 'date_end': self.date_start, 'rep_id_condition': rep_id_condition}
             self.data = self.DB.get_from_base(__name__, 'move_alone', val)
 
         filename =f'delivery'
@@ -111,7 +332,9 @@ class Hyperion2(Db,System):
             date_s = datetime.datetime.strptime(f"01.{temp_date.strftime('%m.%Y')}", '%d.%m.%Y')
 
         # Получение начальных остатков
-        val = {'datestart': f"01.{date_stocks.strftime('%m.%Y')}", 'profile_id': self.profile_id}
+        rep_id_condition = self.get_rep_id_condition()
+        val = {'datestart': f"01.{date_stocks.strftime('%m.%Y')}", 'profile_id': self.profile_id,
+               'rep_id_condition': rep_id_condition}
         stock_beg = self.DB.get_from_base(__name__, 'first_stocks', val, res_dict=True)
 
         # Инициализация словаря для отслеживания остатков
@@ -128,7 +351,8 @@ class Hyperion2(Db,System):
             # Получение движений за день
             val = {
                 'profile_id': self.profile_id,
-                'datestart': current_date.strftime('%d.%m.%Y')
+                'datestart': current_date.strftime('%d.%m.%Y'),
+                'rep_id_condition': rep_id_condition
             }
             day_stock = self.DB.get_from_base(__name__, 'stocks', val, res_dict=True)
 
@@ -246,6 +470,7 @@ class Hyperion2(Db,System):
 
 
     def get_Decada(self, yer=None, mnth=None, action=None):
+        self.ensure_base_context(profile_id=self.profile_id)
         act = action
         today = datetime.date.today().strftime('%d')
         date_go = None
@@ -277,17 +502,20 @@ class Hyperion2(Db,System):
             return
 
         # Получаем данные движений за месяц
+        rep_id_condition = self.get_rep_id_condition()
+        rep_id_condition_decadaquant = self.get_rep_id_condition(field_name='ws.rep_id')
         val = {'date_start': date_start, 'date_end': date_end, 'profile_id': self.profile_id, 'base_agent': self.base,
-            'group_id': self.group_id,'date_go': date_go}
-        movements_data = self.DB.get_from_base(__name__, 'decada', val)
+            'group_id': self.group_id,'date_go': date_go, 'rep_id_condition': rep_id_condition}
+        movements_data = self._fetch_rows_by_profile_batches('decada', val)
         
         # Получаем остатки на следующее число
         next_month = int(month) + 1 if int(month) + 1 < 13 else 1
         next_year = year if int(month) + 1 < 13 else str(int(year) + 1)
         next_month_str = str(next_month) if next_month > 9 else '0' + str(next_month)
         
-        val = {'date_start': f'01.{next_month_str}.{next_year}', 'profile_id': self.profile_id,'date_go': date_go1}
-        stocks_data = self.DB.get_from_base(__name__, 'decadaquant', val)
+        val = {'date_start': f'01.{next_month_str}.{next_year}', 'profile_id': self.profile_id,
+               'date_go': date_go1, 'rep_id_condition': rep_id_condition_decadaquant}
+        stocks_data = self._fetch_rows_by_profile_batches('decadaquant', val)
 
         # Создаем CSV файлы
         filename_movements = f'delivery'

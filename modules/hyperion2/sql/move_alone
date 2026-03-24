@@ -31,5 +31,5 @@
     join vals vizg on vizg.id=w.izg_id
     where d.doc_type in (1,3,2) and d.docdate  between '{date_start} 00:00:00' and '{date_end} 23:59:59'
     and d.status=1
-    and vizg.svalue<>''
+    and vizg.svalue<>''{rep_id_condition}
     order by d.docdate
