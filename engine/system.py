@@ -355,8 +355,12 @@ class System(Log):
         elif period == 'DAY':
             # Запуск раз в день
             if last_start_diff.days < 1:
-                # Если прошло меньше дня, проверяем время суток
-                res = self._check_start_time(now, start_time, last_start_dt, period)
+                if not start_time:
+                    self.logger.info('Суточный запуск без START_TIME еще не подошел')
+                    res = 0
+                else:
+                    # Если прошло меньше дня, проверяем время суток
+                    res = self._check_start_time(now, start_time, last_start_dt, period)
             else:
                 # Прошел день или больше - запускаем
                 res = 1
