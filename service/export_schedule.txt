@@ -1,0 +1,19 @@
+# Schedule for StandartExportScript service.
+# Format is close to crontab:
+# minute hour day month weekday
+#
+# Supported values:
+# *       any value
+# 8       exact value
+# 8,12    list
+# 8-18    range
+# */2     every 2 units
+#
+# Weekday: 0 = Monday, 6 = Sunday.
+#
+# Examples:
+# 0 8 * * *       run every day at 08:00
+# 30 13 * * 1-5   run Monday-Friday at 13:30
+# 0 */3 * * *     run every 3 hours
+
+0 8 * * *

@@ -1,4 +1,5 @@
-dotenv
+python-dotenv
 pytz
 charset_normalizer
 paramiko
+pywin32
